@@ -24,6 +24,7 @@ class Vector(BaseModel):
     field_name: str
     dtype: str = "float32"
     weight: float = 1.0
+    radius: float = 2.0
 
     @field_validator("dtype")
     @classmethod
@@ -357,7 +358,7 @@ class MultiVectorQuery(AggregationQuery):
         """
         params = {}
         for i, v in enumerate(self._vectors):
-            params[f"vector_{i}"] = v.vector
+            params.update({f"vector_{i}": v.vector, f"radius_{i}": v.radius})
         return params
 
     def _build_query_string(self) -> str:
@@ -365,11 +366,9 @@ class MultiVectorQuery(AggregationQuery):
 
         # base KNN query
         range_queries = []
-        for i, (vector, field) in enumerate(
-            [(v.vector, v.field_name) for v in self._vectors]
-        ):
+        for i, field in enumerate([v.field_name for v in self._vectors]):
             range_queries.append(
-                f"@{field}:[VECTOR_RANGE 2.0 $vector_{i}]=>{{$YIELD_DISTANCE_AS: distance_{i}}}"
+                f"@{field}:[VECTOR_RANGE $radius_{i} $vector_{i}]=>{{$YIELD_DISTANCE_AS: distance_{i}}}"
             )
 
         range_query = " | ".join(range_queries)
